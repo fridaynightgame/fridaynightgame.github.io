@@ -371,8 +371,8 @@ details.panel>summary::-webkit-details-marker{display:none}
 @media (max-width:860px){.hero-grid,.stage,.qedit{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:600px){.two,.share{grid-template-columns:minmax(0,1fr)}.slot{grid-template-columns:42px minmax(0,1fr) auto;min-height:54px}.slot .n{width:36px;height:36px;font-size:18px}table{font-size:13px}}
 </style>
-<script src="/config.js?v=1796075968"></script>
-<script src="/shim.js?v=1796075968"></script>
+<script src="/config.js?v=1796076700"></script>
+<script src="/shim.js?v=1796076700"></script>
 </head>
 <body>
 <header class="top"><a class="brand" href="#home">The Friday Night Game</a><button class="iconbtn" id="mute" type="button">Sound on</button></header>
@@ -511,9 +511,9 @@ async function aiIdeas(news,n,avoid){
   const today=new Date().toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
   const prompt=`You write questions for "The Friday Night Game", a family game played in the UK. Today is ${today}. The host asks one person questions; every question asks for exactly FIVE answers that can be ranked from most obvious to least obvious, and must have at least five clearly correct answers.
 
-How a good question works: take a real story, then ask a simple, specific "Name 5..." question that the story makes you think of. Examples: after "Liverpool beat Real Madrid" -> "Name 5 Liverpool players"; after "Storm hits Scotland" -> "Name 5 Scottish cities"; after "New Bond actor announced" -> "Name 5 James Bond films". One clear subject per question: never "X, Y or Z" mash-ups. Short, fun, family-friendly, answerable without looking anything up. Avoid deaths, disasters' victims, crime and divisive politics.
+How a good question works: take a real story, then ask a simple, specific "Name 5..." question that the story makes you think of. Examples: after "Liverpool beat Real Madrid" -> "Name 5 Liverpool players"; after "Storm hits Scotland" -> "Name 5 Scottish cities"; after "New Bond actor announced" -> "Name 5 James Bond films". One clear, concrete subject per question: never join two subjects with "or", and never be vague ("major regions", "things related to"). Short, fun, family-friendly, answerable without looking anything up. Avoid deaths, disasters' victims, crime and divisive politics.
 
-Use Google Search before you write anything, so every fact is current and correct. ${wantsNews?`Find this week's real UK news (the week up to ${today}) and base the news questions on actual stories from this week. Every news question's "hook" must be the real headline it came from, in a few words.`:'For each topic, search it so the questions reflect what is true right now (current squads, latest films, recent events).'}
+${wantsNews?`Base the news questions on actual stories from this week (a list of real headlines may be provided below; if so, use only those). Every news question's "hook" must be the real headline it came from, in a few words.`:'Make sure every fact is true right now (current squads, latest films, recent events); background facts may be provided below.'}
 The host's topics for this week (follow them closely; for each topic that isn't news, the hook is just the topic):
 ${lines.length?lines.map(l=>'- '+l).join('\n'):'- This week\'s news'}
 
@@ -522,8 +522,26 @@ ${avoid.length?`These have already been used or suggested, so do NOT repeat them
 Before replying, check each question: is it clearly linked to its hook, is it ONE simple subject, does it have at least five well-known correct answers, and would a family enjoy arguing about the order? Replace any that fail.
 
 Reply with JSON only: an array of ${n} objects like {"q":"Name 5 ...","hook":"..."}.`;
-  const r=await sample.json(prompt,{modelTier:'default',search:true});
-  return (Array.isArray(r)?r:(r?.questions||[])).filter(x=>x&&typeof x.q==='string').map(x=>({q:x.q.slice(0,200),hook:String(x.hook||'').slice(0,80)}));
+  const r=await sample.json(prompt.replace('an array of ${n} objects','an array of '+(n+4)+' objects').replace(`an array of ${n} objects`,`an array of ${n+4} objects`),{modelTier:'default',search:true,topics:lines});
+  let list=(Array.isArray(r)?r:(r?.questions||[])).filter(x=>x&&typeof x.q==='string');
+  // editor pass: keep only great questions, fix weak ones
+  try{
+    const ed=await sample.json(`You are the strict question editor for "The Friday Night Game", a UK family game where one person ranks five answers from most obvious to least obvious and everyone else guesses one of them.
+Draft questions (with the real story each came from):
+${list.map((x,i)=>`${i+1}. ${x.q}  [story: ${x.hook||'-'}]`).join('\n')}
+
+Rules for a GREAT question:
+- Starts "Name 5" and has ONE simple, concrete subject. Never use "or" / "and/or" to join two subjects, and never be vague ("major regions", "things related to").
+- There are clearly more than five well-known correct answers, so the ranking is fun (e.g. "Name 5 Scottish cities", "Name 5 Christmas films", "Name 5 words beginning with SNOW", "Name 5 things you'd find in a Christmas stocking", "Name 5 Fashion designers").
+- A normal family member could answer it without looking anything up.
+- The link to its story is obvious once you hear the headline.
+- Fun to argue about; no deaths, crime, disasters' victims or divisive politics.
+Rewrite weak questions so they follow the rules (keep the same story), drop any that can't be fixed, and make the set varied (no two on the same story or the same kind of answer). Return the best ${n}.
+Reply with JSON only: an array of objects {"q":"Name 5 ...","hook":"the story headline, shortened to a few words"}.`,{modelTier:'default'});
+    const e=(Array.isArray(ed)?ed:(ed?.questions||[])).filter(x=>x&&typeof x.q==='string'&&/^name\s*5/i.test(x.q.trim()));
+    if(e.length>=Math.min(4,n)) list=e;
+  }catch(e){}
+  return list.slice(0,n).map(x=>({q:x.q.slice(0,200),hook:String(x.hook||'').slice(0,80)}));
 }
 async function aiAnswers(list){
   const prompt=`You are playing a family guessing game. For each question, give the five answers an ordinary person in the UK would most likely say, ranked from the most obvious (1) to the least obvious (5). All five answers must be different from each other (never repeat an answer) and factually correct. Use Google Search where facts may have changed (current players, latest releases) so every answer is correct today. Keep each answer short, one to four words, with no explanations.\n\nQuestions:\n${list.map((q,i)=>`${i+1}. ${q}`).join('\n')}\n\nReply with JSON only: {"answers":[[five strings for question 1],[five strings for question 2], ...]} in the same order as the questions.`;
