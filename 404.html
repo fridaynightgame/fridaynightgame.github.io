@@ -371,8 +371,8 @@ details.panel>summary::-webkit-details-marker{display:none}
 @media (max-width:860px){.hero-grid,.stage,.qedit{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:600px){.two,.share{grid-template-columns:minmax(0,1fr)}.slot{grid-template-columns:42px minmax(0,1fr) auto;min-height:54px}.slot .n{width:36px;height:36px;font-size:18px}table{font-size:13px}}
 </style>
-<script src="/config.js?v=1796076700"></script>
-<script src="/shim.js?v=1796076700"></script>
+<script src="/config.js?v=1796077091"></script>
+<script src="/shim.js?v=1796077091"></script>
 </head>
 <body>
 <header class="top"><a class="brand" href="#home">The Friday Night Game</a><button class="iconbtn" id="mute" type="button">Sound on</button></header>
@@ -534,7 +534,9 @@ Rules for a GREAT question:
 - Starts "Name 5" and has ONE simple, concrete subject. Never use "or" / "and/or" to join two subjects, and never be vague ("major regions", "things related to").
 - There are clearly more than five well-known correct answers, so the ranking is fun (e.g. "Name 5 Scottish cities", "Name 5 Christmas films", "Name 5 words beginning with SNOW", "Name 5 things you'd find in a Christmas stocking", "Name 5 Fashion designers").
 - A normal family member could answer it without looking anything up.
-- The link to its story is obvious once you hear the headline.
+- It is about something actually IN the story: a team, a person, a place, a film, a word, a product. The link must be obvious the moment you read the headline. A loose category ("capital cities in Europe" for a flood in Scotland) is NOT acceptable; "Name 5 Scottish cities" is.
+- There must be at least 8 well-known correct answers (so Spain's land borders, Monopoly stations etc. are out).
+- Never use stories about deaths, crime, court cases, accidents, war or disasters' victims; drop them completely.
 - Fun to argue about; no deaths, crime, disasters' victims or divisive politics.
 Rewrite weak questions so they follow the rules (keep the same story), drop any that can't be fixed, and make the set varied (no two on the same story or the same kind of answer). Return the best ${n}.
 Reply with JSON only: an array of objects {"q":"Name 5 ...","hook":"the story headline, shortened to a few words"}.`,{modelTier:'default'});
