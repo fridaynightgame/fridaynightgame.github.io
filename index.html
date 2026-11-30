@@ -371,8 +371,8 @@ details.panel>summary::-webkit-details-marker{display:none}
 @media (max-width:860px){.hero-grid,.stage,.qedit{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:600px){.two,.share{grid-template-columns:minmax(0,1fr)}.slot{grid-template-columns:42px minmax(0,1fr) auto;min-height:54px}.slot .n{width:36px;height:36px;font-size:18px}table{font-size:13px}}
 </style>
-<script src="/config.js?v=1796074461"></script>
-<script src="/shim.js?v=1796074461"></script>
+<script src="/config.js?v=1796075968"></script>
+<script src="/shim.js?v=1796075968"></script>
 </head>
 <body>
 <header class="top"><a class="brand" href="#home">The Friday Night Game</a><button class="iconbtn" id="mute" type="button">Sound on</button></header>
@@ -505,15 +505,29 @@ function saver(ref,onStatus,bump){
 }
 
 /* ---------- AI questions ---------- */
-async function aiIdeas(news,n){
-  const prompt=`You write questions for "The Friday Night Game", a family game played in the UK. Each week the host asks one person (family, a friend or a colleague) questions about anything: the news, something personal to that person, or any theme the host chooses. Every question must ask for exactly five answers that a person could rank from most obvious to least obvious. Only ask questions that have at least five clearly correct answers (for example, not the stations on a Monopoly board, which has only four). Good examples: "Name 5 words beginning with LIV" (after a Liverpool story), "Name 5 Liverpool defenders", "Name 5 things you take on a skiing holiday". Keep questions short, fun and family-friendly, answerable from general knowledge without looking anything up, and mix sport, entertainment, word play and everyday life. Stay away from deaths, disasters, crime and divisive politics.\n\nThe host's headlines, topics or theme for this week (base the questions on these):\n${news.trim()||'(none given: use seasonal, sport and pop-culture topics a UK family would know about this time of year)'}\n\nReply with JSON only: an array of ${n} objects like {"q":"Name 5 ...","hook":"the news story it comes from, in a few words"}.`;
-  const r=await sample.json(prompt,{modelTier:'default'});
+async function aiIdeas(news,n,avoid){
+  avoid=[...new Set((avoid||[]).map(x=>String(x).trim()).filter(Boolean))].slice(-60);
+  const lines=news.split('\n').map(x=>x.trim()).filter(Boolean), wantsNews=!lines.length||lines.some(l=>/news|this week|headline/i.test(l));
+  const today=new Date().toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+  const prompt=`You write questions for "The Friday Night Game", a family game played in the UK. Today is ${today}. The host asks one person questions; every question asks for exactly FIVE answers that can be ranked from most obvious to least obvious, and must have at least five clearly correct answers.
+
+How a good question works: take a real story, then ask a simple, specific "Name 5..." question that the story makes you think of. Examples: after "Liverpool beat Real Madrid" -> "Name 5 Liverpool players"; after "Storm hits Scotland" -> "Name 5 Scottish cities"; after "New Bond actor announced" -> "Name 5 James Bond films". One clear subject per question: never "X, Y or Z" mash-ups. Short, fun, family-friendly, answerable without looking anything up. Avoid deaths, disasters' victims, crime and divisive politics.
+
+Use Google Search before you write anything, so every fact is current and correct. ${wantsNews?`Find this week's real UK news (the week up to ${today}) and base the news questions on actual stories from this week. Every news question's "hook" must be the real headline it came from, in a few words.`:'For each topic, search it so the questions reflect what is true right now (current squads, latest films, recent events).'}
+The host's topics for this week (follow them closely; for each topic that isn't news, the hook is just the topic):
+${lines.length?lines.map(l=>'- '+l).join('\n'):'- This week\'s news'}
+
+Make every idea fresh and different from each other: vary the angle (people, places, things, words, brands, numbers) and never write two about the same story.
+${avoid.length?`These have already been used or suggested, so do NOT repeat them or write close variations:\n${avoid.map(q=>'- '+q).join('\n')}\n`:''}
+Before replying, check each question: is it clearly linked to its hook, is it ONE simple subject, does it have at least five well-known correct answers, and would a family enjoy arguing about the order? Replace any that fail.
+
+Reply with JSON only: an array of ${n} objects like {"q":"Name 5 ...","hook":"..."}.`;
+  const r=await sample.json(prompt,{modelTier:'default',search:true});
   return (Array.isArray(r)?r:(r?.questions||[])).filter(x=>x&&typeof x.q==='string').map(x=>({q:x.q.slice(0,200),hook:String(x.hook||'').slice(0,80)}));
 }
-
 async function aiAnswers(list){
-  const prompt=`You are playing a family guessing game. For each question, give the five answers an ordinary person in the UK would most likely say, ranked from the most obvious (1) to the least obvious (5). All five answers must be different from each other (never repeat an answer) and factually correct. Keep each answer short, one to four words, with no explanations.\n\nQuestions:\n${list.map((q,i)=>`${i+1}. ${q}`).join('\n')}\n\nReply with JSON only: {"answers":[[five strings for question 1],[five strings for question 2], ...]} in the same order as the questions.`;
-  const r=await sample.json(prompt,{modelTier:'default'}); const arr=Array.isArray(r)?r:r?.answers;
+  const prompt=`You are playing a family guessing game. For each question, give the five answers an ordinary person in the UK would most likely say, ranked from the most obvious (1) to the least obvious (5). All five answers must be different from each other (never repeat an answer) and factually correct. Use Google Search where facts may have changed (current players, latest releases) so every answer is correct today. Keep each answer short, one to four words, with no explanations.\n\nQuestions:\n${list.map((q,i)=>`${i+1}. ${q}`).join('\n')}\n\nReply with JSON only: {"answers":[[five strings for question 1],[five strings for question 2], ...]} in the same order as the questions.`;
+  const r=await sample.json(prompt,{modelTier:'default',search:true}); const arr=Array.isArray(r)?r:r?.answers;
   return list.map((_,i)=>Array.isArray(arr?.[i])?arr[i].map(x=>String(x).trim().slice(0,60)).concat(['','','','','']).slice(0,5):null);
 }
 function computerList(q,playerGuess){
@@ -876,7 +890,7 @@ function viewHost(code,key){
     $('#ai')&&($('#ai').onclick=async()=>{
       if(!sample) return; const st=$('#aistat'), b=$('#ai'), box=$('#ideas'); b.disabled=true; b.lastChild.textContent=' Thinking…'; st.textContent='Writing 8 ideas for you…';
       if(box){ box.innerHTML=Array.from({length:4},()=>'<div class="idea skel"></div>').join(''); }
-      try{ const got=await aiIdeas($('#news').value,8); ideaList=got; st.textContent=got.length?'':'No ideas came back. Try again.'; renderIdeas(); }
+      try{ let hist=[]; try{ hist=JSON.parse(ls.get('fng-qhist')||'[]'); }catch(e){} const got=await aiIdeas($('#news').value,8,hist.concat(qlist(G).map(q=>q.q),ideaList.map(x=>x.q))); ideaList=got; try{ ls.set('fng-qhist',JSON.stringify(hist.concat(got.map(x=>x.q)).slice(-120))); }catch(e){} st.textContent=got.length?'':'No ideas came back. Try again.'; renderIdeas(); }
       catch(e){ if(box) box.innerHTML=''; st.textContent=e&&e.code==='rate_limited'?'Too many requests. Wait a minute and try again.':'Couldn’t get ideas right now. Try again in a moment.'; }
       b.disabled=false; b.lastChild.textContent=ideaList.some(x=>!x.used)?' Get different ideas':' Get question ideas';
     });

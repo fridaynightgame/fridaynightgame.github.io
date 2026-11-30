@@ -70,7 +70,7 @@
         for (let i = 0; i < 2; i++) {
           let r, j;
           try {
-            r = await fetch(C.supabaseUrl.replace(/\/$/, '') + '/functions/v1/ai', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json', apikey: C.supabaseKey }, /^eyJ/.test(C.supabaseKey) ? { Authorization: 'Bearer ' + C.supabaseKey } : {}), body: JSON.stringify({ prompt }), signal: opts && opts.signal });
+            r = await fetch(C.supabaseUrl.replace(/\/$/, '') + '/functions/v1/ai', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json', apikey: C.supabaseKey }, /^eyJ/.test(C.supabaseKey) ? { Authorization: 'Bearer ' + C.supabaseKey } : {}), body: JSON.stringify({ prompt, search: !!(opts && opts.search) }), signal: opts && opts.signal });
             j = await r.json().catch(() => ({}));
           } catch (err) { if (err && err.name === 'AbortError') throw err; lastErr = err; continue; }
           if (r.ok) return j.text || '';
