@@ -1,1 +1,3 @@
-# fridaynightgame.github.io
+# The Friday Night Game
+
+https://fridaynightgame.github.io
