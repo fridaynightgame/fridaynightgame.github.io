@@ -389,8 +389,8 @@ details.panel>summary::-webkit-details-marker{display:none}
 @media (max-width:860px){.hero-grid,.stage,.qedit{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:600px){.two,.share{grid-template-columns:minmax(0,1fr)}.slot{grid-template-columns:42px minmax(0,1fr) auto;min-height:54px}.slot .n{width:36px;height:36px;font-size:18px}table{font-size:13px}}
 </style>
-<script src="/config.js?v=1796837431"></script>
-<script src="/shim.js?v=1796837431"></script>
+<script src="/config.js?v=1796841317"></script>
+<script src="/shim.js?v=1796841317"></script>
 </head>
 <body>
 <header class="top"><a class="brand" href="#home">The Friday Night Game</a><button class="iconbtn" id="mute" type="button">Sound on</button></header>
@@ -537,30 +537,18 @@ ${lines.length?lines.map(l=>'- '+l).join('\n'):'- This week\'s news'}
 
 Make every idea fresh and different from each other: vary the angle (people, places, things, words, brands, numbers) and never write two about the same story.
 ${avoid.length?`These have already been used or suggested, so do NOT repeat them or write close variations:\n${avoid.map(q=>'- '+q).join('\n')}\n`:''}
-Before replying, check each question: is it clearly linked to its hook, is it ONE simple subject, does it have at least five well-known correct answers, and would a family enjoy arguing about the order? Replace any that fail.
+Rules for a GREAT question (check every one before replying, and replace any that fail):
+- Starts "Name 5" and has ONE simple, concrete subject. Never join two subjects with "or", and never be vague ("major regions", "things related to").
+- At least 8 well-known correct answers, so ranking them is fun (e.g. "Name 5 Scottish cities", "Name 5 Christmas films", "Name 5 words beginning with SNOW").
+- A normal family member could answer it without looking anything up.
+- Clearly about something actually IN its story: a team, person, place, film, word or product. "Name 5 Scottish cities" for a storm in Scotland is good; "Name 5 European capitals" is not.
+- No deaths, crime, court cases, accidents, war, disasters' victims or divisive politics.
+- Varied: no two on the same story or the same kind of answer.
 
 Reply with JSON only: an array of ${n} objects like {"q":"Name 5 ...","hook":"..."}.`;
   const r=await sample.json(prompt.replace('an array of ${n} objects','an array of '+(n+4)+' objects').replace(`an array of ${n} objects`,`an array of ${n+4} objects`),{modelTier:'default',search:true,topics:lines});
   let list=(Array.isArray(r)?r:(r?.questions||[])).filter(x=>x&&typeof x.q==='string');
-  // editor pass: keep only great questions, fix weak ones
-  try{
-    const ed=await sample.json(`You are the strict question editor for "The Friday Night Game", a UK family game where one person ranks five answers from most obvious to least obvious and everyone else guesses one of them.
-Draft questions (with the real story each came from):
-${list.map((x,i)=>`${i+1}. ${x.q}  [story: ${x.hook||'-'}]`).join('\n')}
-
-Rules for a GREAT question:
-- Starts "Name 5" and has ONE simple, concrete subject. Never use "or" / "and/or" to join two subjects, and never be vague ("major regions", "things related to").
-- There are clearly more than five well-known correct answers, so the ranking is fun (e.g. "Name 5 Scottish cities", "Name 5 Christmas films", "Name 5 words beginning with SNOW", "Name 5 things you'd find in a Christmas stocking", "Name 5 Fashion designers").
-- A normal family member could answer it without looking anything up.
-- It is about something actually IN the story: a team, a person, a place, a film, a word, a product. The link must be obvious the moment you read the headline. A loose category ("capital cities in Europe" for a flood in Scotland) is NOT acceptable; "Name 5 Scottish cities" is.
-- There must be at least 8 well-known correct answers (so Spain's land borders, Monopoly stations etc. are out).
-- Never use stories about deaths, crime, court cases, accidents, war or disasters' victims; drop them completely.
-- Fun to argue about; no deaths, crime, disasters' victims or divisive politics.
-Rewrite weak questions so they follow the rules (keep the same story), drop any that can't be fixed, and make the set varied (no two on the same story or the same kind of answer). Return the best ${n}.
-Reply with JSON only: an array of objects {"q":"Name 5 ...","hook":"the story headline, shortened to a few words"}.`,{modelTier:'default'});
-    const e=(Array.isArray(ed)?ed:(ed?.questions||[])).filter(x=>x&&typeof x.q==='string'&&/^name\s*5/i.test(x.q.trim()));
-    if(e.length>=Math.min(4,n)) list=e;
-  }catch(e){}
+  const good=list.filter(x=>/^name\s*\d/i.test(x.q.trim())); if(good.length>=Math.min(4,n)) list=good;
   return list.slice(0,n).map(x=>({q:x.q.slice(0,200),hook:String(x.hook||'').slice(0,80)}));
 }
 async function aiAnswers(list){
@@ -818,20 +806,23 @@ function viewHome(){
 async function createGame(opt={}){
   const b=$('#s-create')||$('#newg'); b.disabled=true; const st=$('#nstat'); st.textContent='Creating your game…';
   const L='ABCDEFGHJKLMNPQRSTUVWXYZ'; let code='';
-  for(let t=0;t<8;t++){ code=Array.from({length:4},()=>L[Math.floor(Math.random()*L.length)]).join(''); try{ const s=await db.doc('games/'+code).get(); if(!s.exists) break; }catch(e){} }
+  const mk=()=>Array.from({length:4},()=>L[Math.floor(Math.random()*L.length)]).join(''); code=mk();
+  try{ const s=await db.doc('games/'+code).get(); if(s.exists) code=mk(); }catch(e){}
   const d=new Date(); d.setDate(d.getDate()+((5-d.getDay()+7)%7)); const title=d.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
   const qs=Array.from({length:6},emptyQ);
   const G={code,title,subject:opt.subject||'',host:'Dad',guesses:1,n:6,qs:qsObj(qs),status:'setup',hostId:uid,createdAt:Date.now(),amode:opt.amode||'person',mode:opt.pmode||'solo',secs:60,hostKey:rkey(),subjKey:rkey()};
   if(opt.news) ls.set('fng-news',opt.news);
   try{ await db.doc('games/'+code).set(G); }
   catch(e){ b.disabled=false; st.textContent='Couldn\'t create a game. You may only have view access to this page.'; return; }
-  if(sample&&opt.qmode==='ai'){ st.textContent='The computer is writing six questions…';
-    try{ const ideas=await aiIdeas(opt.news||'',6); ideas.slice(0,6).forEach((x,i)=>{ qs[i].q=x.q; }); }catch(e){ st.textContent='The computer couldn’t write questions just now, so you can type them in.'; } }
-  if(sample&&opt.amode==='ai'&&qs.some(q=>q.q.trim())){ st.textContent='The computer is answering them…';
-    try{ const idx=qs.map((q,i)=>i).filter(i=>qs[i].q.trim()); const res=await aiAnswers(idx.map(i=>qs[i].q)); idx.forEach((i,k)=>{ if(res[k]){ qs[i].a=res[k].slice(); qs[i].ai=res[k].slice(); } }); if(!G.subject) G.subject='The Computer'; }catch(e){} }
+  const t0=Date.now(), tick=(m)=>{ clearInterval(window.__tk); const f=()=>st.textContent=`${m} (${Math.round((Date.now()-t0)/1000)}s)`; f(); window.__tk=setInterval(f,1000); };
+  const limit=(p,ms)=>Promise.race([p,new Promise((_,j)=>setTimeout(()=>j(new Error('slow')),ms))]);
+  if(sample&&opt.qmode==='ai'){ tick('The computer is writing six questions from this week’s news…');
+    try{ const ideas=await limit(aiIdeas(opt.news||'',6),45000); ideas.slice(0,6).forEach((x,i)=>{ qs[i].q=x.q; }); }catch(e){ st.textContent='The computer couldn’t write questions just now, so you can type them in.'; } }
+  if(sample&&opt.amode==='ai'&&qs.some(q=>q.q.trim())){ tick('The computer is answering them…');
+    try{ const idx=qs.map((q,i)=>i).filter(i=>qs[i].q.trim()); const res=await limit(aiAnswers(idx.map(i=>qs[i].q)),45000); idx.forEach((i,k)=>{ if(res[k]){ qs[i].a=res[k].slice(); qs[i].ai=res[k].slice(); } }); if(!G.subject) G.subject='The Computer'; }catch(e){} }
   if(opt.amode==='ai'&&!G.subject) G.subject='The Computer';
-  G.qs=qsObj(qs);
-  try{ await db.doc('games/'+code).set(G); }catch(e){}
+  clearInterval(window.__tk); G.qs=qsObj(qs);
+  if(opt.qmode==='ai'||opt.amode==='ai'){ try{ await db.doc('games/'+code).set(G); }catch(e){} }
   ls.set('fng-hk-'+code,G.hostKey); location.hash='host-'+code;
 }
 
@@ -1010,11 +1001,12 @@ function viewAnswers(code,key){
   let G=null, drawn=false; const sv=saver(db.doc('games/'+code),t=>{const s=$('#astat'); if(s) s.textContent=t;},()=>G?(G.rev=(G.rev||0)+1):undefined);
   app.innerHTML=shell('<p class="lede">Loading…</p>');
   watchGame(code,g=>{ if(g===undefined) return; if(!g) return msg('No game called '+code); if(g.subjKey&&key!==g.subjKey&&!hostOK(g,code,'')) return msg('This link isn’t right','<p>Ask the host to send you your answer link again.</p>'); if(G&&(g.rev||0)<(G.rev||0)) return; const nb=!G||G.n!==g.n||G.status!==g.status; G=g; if(!drawn||(nb&&sv.idle())) draw(); });
-  let qi=0, done=false;
+  let qi=0, done=false, sentDone=false;
+  const doneText=()=>`Hi ${G.host||''}, ${G.subject||'I'}${G.subject?' here. I':''}’ve put in all my answers for the Friday Night Game! Tap here to open the game and start it: ${linkFor('host',code+(G.hostKey?'-'+G.hostKey:''))}`;
   function draw(){
     drawn=true; const locked=G.status!=='setup', qs=qlist(G), who=esc(G.subject||'Contestant');
     if(locked){ app.innerHTML=shell(`<h2>${who}, your answers are in</h2><p class="note">The game is open now, so your answers are locked. Good luck everyone!</p>`); return; }
-    if(done){ const doneMsg=`Hi ${G.host||''}, I’ve put in all my answers for the Friday Night Game!`;
+    if(done){ const doneMsg=doneText();
       app.innerHTML=shell(`<h2>All done, ${who}!</h2><p class="lede">Your answers are saved. You can still change them until ${esc(G.host||'the host')} opens the game.</p><div class="row" style="margin-bottom:16px"><button class="btn ghost" type="button" id="again">Check my answers</button></div><h3>Let ${esc(G.host||'the host')} know</h3>${shareRow(doneMsg,'My Friday Night Game answers are in')}`);
       copyBtns(app); $('#again').onclick=()=>{ done=false; qi=0; draw(); }; return; }
     const q=qs[qi], ready=q.q.trim();
@@ -1029,7 +1021,7 @@ function viewAnswers(code,key){
       el.addEventListener('paste',e=>{ e.preventDefault(); $('#astat').textContent='Type it yourself, no pasting! It has to come from your own brain.'; });
       el.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); const n=ins[ins.indexOf(el)+1]; n?n.focus():$('#next').click(); } }); });
     const first=ins.find(i=>!i.value)||ins[0]; if(first&&ready) first.focus();
-    $('#next').onclick=()=>{ const q2=qlist(G)[qi]; if(ready&&q2.a.some(x=>!x.trim())){ $('#astat').textContent='Fill in all five answers first.'; return; } if(qi<qs.length-1){ qi++; } else done=true; draw(); window.scrollTo(0,0); };
+    $('#next').onclick=()=>{ const q2=qlist(G)[qi]; if(ready&&q2.a.some(x=>!x.trim())){ $('#astat').textContent='Fill in all five answers first.'; return; } if(qi<qs.length-1){ qi++; } else { done=true; if(!sentDone){ sentDone=true; try{ window.open('https://wa.me/?text='+encodeURIComponent(doneText()),'_blank'); }catch(e){} } } draw(); window.scrollTo(0,0); };
     const bk=$('#back'); if(bk) bk.onclick=()=>{ qi--; draw(); };
   }
 }
