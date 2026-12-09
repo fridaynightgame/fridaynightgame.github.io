@@ -389,8 +389,8 @@ details.panel>summary::-webkit-details-marker{display:none}
 @media (max-width:860px){.hero-grid,.stage,.qedit{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:600px){.two,.share{grid-template-columns:minmax(0,1fr)}.slot{grid-template-columns:42px minmax(0,1fr) auto;min-height:54px}.slot .n{width:36px;height:36px;font-size:18px}table{font-size:13px}}
 </style>
-<script src="/config.js?v=1796119224"></script>
-<script src="/shim.js?v=1796119224"></script>
+<script src="/config.js?v=1796837431"></script>
+<script src="/shim.js?v=1796837431"></script>
 </head>
 <body>
 <header class="top"><a class="brand" href="#home">The Friday Night Game</a><button class="iconbtn" id="mute" type="button">Sound on</button></header>
@@ -669,11 +669,12 @@ async function makeSheets(code,G){
       doc.setFillColor(...(kind==='q'?[255,255,255]:[255,217,59])); doc.roundedRect(W-M-46,7,46,15,3,3,'F'); F(11,true,[10,26,122]); doc.text(kind==='q'?'QUESTIONS':'ANSWERS',W-M-23,16.5,{align:'center'}); y=38; };
     head();
     F(10.5,false,[80,88,120]);
-    const intro=kind==='q'?`Players: for each question, write ONE guess at one of the five answers ${subj} gave. Their number 1 (most obvious) scores 1 point, up to 5 points for their number 5 (least obvious). Close guesses get half points.`:`Keep this sheet hidden! Read each question out, let everyone write a guess, then reveal ${subj}'s answers from 1 to 5. Each answer is worth the points shown.`;
+    const intro=kind==='q'?`Players: for each question, write ONE guess at one of the five answers ${subj} gave. Their number 1 (most obvious) scores 1 point, up to 5 points for their number 5 (least obvious). Close guesses get half points.`:`Keep this sheet hidden! Read each question out, let everyone write a guess, then reveal ${subj}'s answers from 1 to 5. Each answer is worth the points shown. The computer's answers are on the right, so you can see who beat the machine.`;
     const il=doc.splitTextToSize(plain(intro),CW); doc.text(il,M,y); y+=il.length*4.6+5;
     qs.forEach((q,i)=>{ const col=SHEET_COLS[i%SHEET_COLS.length], light=col.map(c=>Math.round(c+(255-c)*.88));
       const ql=doc.splitTextToSize(plain(q.q),CW-26); doc.setFontSize(14); const qh=ql.length*6;
-      const bodyH=kind==='q'?(qh+6+18):(qh+6+5*8.2+4);
+      const ai=Array.isArray(q.ai)&&q.ai.some(Boolean), lab=kind==='a'&&ai?5:0;
+      const bodyH=kind==='q'?(qh+6+18):(qh+6+lab+5*8.2+4);
       if(y+bodyH>H-16){ doc.addPage(); head(); }
       doc.setFillColor(...light); doc.setDrawColor(...col); doc.setLineWidth(.8); doc.roundedRect(M,y,CW,bodyH,3,3,'FD');
       doc.setFillColor(...col); doc.roundedRect(M,y,16,bodyH,3,3,'F'); doc.rect(M+8,y,8,bodyH,'F');
@@ -681,7 +682,8 @@ async function makeSheets(code,G){
       F(14,true,col.map(c=>Math.round(c*.6))); doc.text(ql,M+21,y+8.5);
       let yy=y+qh+6;
       if(kind==='q'){ F(9,false,[110,115,140]); doc.text('Your guess:',M+21,yy+6); doc.setDrawColor(150,155,180); doc.setLineWidth(.3); doc.line(M+42,yy+7,M+CW-6,yy+7); doc.text('Points:',M+21,yy+14); doc.line(M+36,yy+15,M+60,yy+15); }
-      else { q.a.forEach((a,r)=>{ doc.setFillColor(...col); doc.circle(M+25,yy+3.3,3,'F'); F(9.5,true,[255,255,255]); doc.text(String(r+1),M+25,yy+4.5,{align:'center'});
+      else { const cx=M+CW*.58; if(lab){ F(7.5,true,col.map(c=>Math.round(c*.7))); doc.text(plain(subj.toUpperCase()+' SAID'),M+21,yy+2); doc.text('THE COMPUTER SAID',cx,yy+2); yy+=lab; }
+        q.a.forEach((a,r)=>{ if(ai){ F(10,false,[105,112,145]); doc.text(plain(q.ai[r]||'-'),cx,yy+4.8); } doc.setFillColor(...col); doc.circle(M+25,yy+3.3,3,'F'); F(9.5,true,[255,255,255]); doc.text(String(r+1),M+25,yy+4.5,{align:'center'});
         F(12,true,[20,24,50]); doc.text(plain(a||'-'),M+31,yy+4.8); F(9.5,true,col.map(c=>Math.round(c*.7))); doc.text(`${r+1} pt${r?'s':''}`,M+CW-6,yy+4.8,{align:'right'}); yy+=8.2; }); }
       y+=bodyH+5; });
     if(kind==='q'){ if(y+30>H-16){ doc.addPage(); head(); } F(12,true,[10,26,122]); doc.text('Scores',M,y+6); y+=9; doc.setDrawColor(150,155,180); doc.setLineWidth(.3); for(let k=0;k<4;k++){ doc.line(M,y+8*k+6,M+CW/2-4,y+8*k+6); doc.line(M+CW/2+4,y+8*k+6,M+CW,y+8*k+6); } }
@@ -692,6 +694,8 @@ async function makeSheets(code,G){
 async function sheetAction(code,what,st){
   if(st) st.textContent='Making the sheets…';
   try{ const gs=await db.doc('games/'+code).get(); const G=thaw(gs.data()); if(!qlist(G).every(q=>!q.q.trim()||q.a.every(x=>String(x).trim()))){ if(st) st.textContent='The answers aren’t all in yet, so the sheets can’t be made.'; return; }
+    const qs=qlist(G), need=qs.map((q,i)=>i).filter(i=>qs[i].q.trim()&&!(Array.isArray(qs[i].ai)&&qs[i].ai.some(Boolean)));
+    if(need.length&&sample){ if(st) st.textContent='Getting the computer’s answers…'; try{ const res=await aiAnswers(need.map(i=>qs[i].q)); const patch={qs:{}}; need.forEach((i,k)=>{ if(res[k]&&res[k].some(Boolean)){ G.qs=G.qs||{}; G.qs[i]=Object.assign({},G.qs[i],{ai:res[k]}); patch.qs[i]={ai:res[k]}; } }); if(Object.keys(patch.qs).length){ try{ await db.doc('games/'+code).update(patch); }catch(e){} } }catch(e){} if(st) st.textContent='Making the sheets…'; }
     const S=await makeSheets(code,G), nm=k=>`friday-night-game-${code}-${k==='q'?'questions':'answers'}.pdf`;
     if(what==='share'&&navigator.canShare){ const files=[new File([S.q],nm('q'),{type:'application/pdf'}),new File([S.a],nm('a'),{type:'application/pdf'})]; if(navigator.canShare({files})){ await navigator.share({files,title:'The Friday Night Game'}); if(st) st.textContent='Shared.'; return; } }
     if(!downloads){ if(st) st.textContent='Downloads aren’t available here.'; return; }
